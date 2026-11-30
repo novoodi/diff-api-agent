@@ -1,0 +1,34 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches & build artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Test & coverage outputs
+.pytest_cache/
+coverage.xml
+.coverage
+.coverage.*
+htmlcov/
+
+# Agent work & local secrets / databases
+.agent_work/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+

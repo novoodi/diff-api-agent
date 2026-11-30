@@ -1,0 +1,64 @@
+# Template workflow: copy this file to `.github/workflows/api-agent.yml`
+# in your target backend repository to run diff-api-agent on every PR.
+name: diff-api-agent
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: diff-api-agent-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0            # needed for `git diff base...HEAD`
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install project + agent
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install "diff-api-agent @ git+https://github.com/novoodi/diff-api-agent.git"
+
+      - name: Run agent
+        env:
+          AGENT_PROVIDER: auto                                 # auto | anthropic | openai
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # Claude BYOK
+          ANTHROPIC_BASE_URL: ${{ secrets.ANTHROPIC_BASE_URL }} # optional on-prem gateway
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}         # OpenAI / Gemini / LiteLLM BYOK
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}       # optional OpenAI-compatible gateway
+          API_TOKEN: ${{ secrets.CI_API_TOKEN }}                # optional auth header token
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git fetch origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+          diff-api-agent run \
+            --base ${{ github.base_ref }} \
+            --base-url http://127.0.0.1:8000 \
+            --app-cmd "python -m uvicorn app.main:app --port 8000" \
+            --cov app --no-worktree --no-pr
+          # For authenticated Flask/DB backends, add e.g.:
+          #   --setup-cmd "python seed.py" \
+          #   --health-path /health \
+          #   --fuzz-header "Authorization: Bearer ${API_TOKEN}"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-report
+          path: .agent_work/*.md

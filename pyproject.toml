@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diff-api-agent"
+version = "0.1.0"
+description = "Git-Diff-Driven Autonomous API Spec & Unit Test Agent"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+keywords = ["openapi", "schemathesis", "pytest", "api-testing", "llm", "ci", "git-diff"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = [
+  "anthropic>=1.0",
+  "httpx",
+  "pydantic>=2",
+  "pyyaml",
+  "jsonpatch",
+  "openapi-spec-validator",
+  "schemathesis",
+  "pytest",
+  "pytest-cov",
+]
+
+[project.optional-dependencies]
+dev = [
+  "fastapi>=0.100",
+  "uvicorn>=0.20",
+  "flask>=3.0",
+]
+
+[project.scripts]
+diff-api-agent = "agent.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/novoodi/diff-api-agent"
+Repository = "https://github.com/novoodi/diff-api-agent"
+Issues = "https://github.com/novoodi/diff-api-agent/issues"
+
+[tool.setuptools.packages.find]
+include = ["agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "e2e: end-to-end tests invoking real CLI tools and a local HTTP server",
+]

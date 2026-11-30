@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: "3.10"
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.12"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: CLI smoke check
+        run: |
+          diff-api-agent --help
+          python -m agent --help
+
+      - name: Validate example OpenAPI specs
+        run: |
+          python -c "import pathlib, yaml; from openapi_spec_validator import validate; [validate(yaml.safe_load(pathlib.Path(p).read_text(encoding='utf-8'))) for p in ['examples/sample_api/openapi.yaml', 'examples/flask_orders_api/openapi.yaml']]"
+
+      - name: Run sample_api example tests
+        working-directory: examples/sample_api
+        run: python -m pytest tests -q
+
+      - name: Run flask_orders_api example tests
+        working-directory: examples/flask_orders_api
+        run: python -m pytest tests -q
+
+      - name: Run test suite with coverage
+        run: python -m pytest tests -v --cov=agent --cov-report=term-missing
