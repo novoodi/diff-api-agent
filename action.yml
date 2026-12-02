@@ -1,5 +1,5 @@
 name: "diff-api-agent"
-description: "Self-hosted BYOK CI agent that syncs OpenAPI specs via JSON Patch, fuzzes contracts with Schemathesis, and closes PR diff pytest coverage gaps."
+description: "Self-hosted BYOK CI agent: sync OpenAPI specs, fuzz with Schemathesis, and add pytest diff coverage without touching prod."
 branding:
   icon: "shield"
   color: "blue"

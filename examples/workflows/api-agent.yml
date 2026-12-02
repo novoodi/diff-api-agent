@@ -35,7 +35,7 @@ jobs:
 
       # Recommended: use the Composite Action directly.
       # (Alternatively, install via `pip install "diff-api-agent @ git+https://github.com/novoodi/diff-api-agent.git"` and invoke `diff-api-agent run ...`)
-      - uses: novoodi/diff-api-agent@main
+      - uses: novoodi/diff-api-agent@v0
         env:
           AGENT_PROVIDER: auto                                 # auto | anthropic | openai
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # Claude BYOK

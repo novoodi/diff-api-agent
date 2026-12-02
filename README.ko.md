@@ -75,7 +75,7 @@ curl -X DELETE -H "Authorization: Bearer <REDACTED>" http://127.0.0.1:8000/order
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- uses: novoodi/diff-api-agent@main
+- uses: novoodi/diff-api-agent@v0
   env:
     ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # 또는 OPENAI_API_KEY
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

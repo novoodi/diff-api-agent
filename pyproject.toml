@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "diff-api-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "Git-Diff-Driven Autonomous API Spec & Unit Test Agent"
 readme = "README.md"
 license = "MIT"

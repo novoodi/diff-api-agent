@@ -64,7 +64,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - uses: novoodi/diff-api-agent@main
+      - uses: novoodi/diff-api-agent@v0
         env:
           AGENT_PROVIDER: auto
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

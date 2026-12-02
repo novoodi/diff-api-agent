@@ -77,7 +77,7 @@ Add this to `.github/workflows/api-agent.yml` in your backend repository:
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- uses: novoodi/diff-api-agent@main
+- uses: novoodi/diff-api-agent@v0
   env:
     ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # or OPENAI_API_KEY
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
