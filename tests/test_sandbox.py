@@ -179,16 +179,11 @@ def test_background_process_posix_stop_sigterm_sigkill_and_race(monkeypatch):
     _make_bg(_FakeProc(303)).stop()
 
 
-def test_git_worktree_resolves_non_canonical_temp_and_repo_paths(tmp_path: Path, monkeypatch):
+def test_git_worktree_resolves_non_canonical_temp_and_repo_paths(tmp_path: Path, make_git_repo, monkeypatch):
     import tempfile
     import diff_api_agent.sandbox as sb
 
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
-    git_run(repo, "init", "-b", "main")
-    git_run(repo, "add", ".")
-    git_run(repo, "commit", "-m", "init")
+    repo = make_git_repo({"app.py": "x = 1\n"}, feature_branch=None)
 
     raw_tmp = tmp_path / "sub" / ".." / "wt_base"
     raw_tmp.parent.mkdir(parents=True, exist_ok=True)
