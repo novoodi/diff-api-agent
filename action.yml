@@ -1,0 +1,192 @@
+name: "diff-api-agent"
+description: "Self-hosted BYOK CI agent that syncs OpenAPI specs via JSON Patch, fuzzes contracts with Schemathesis, and closes PR diff pytest coverage gaps."
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  repo:
+    description: "Repository root path"
+    required: false
+    default: "."
+  base-branch:
+    description: "Base branch to diff against"
+    required: false
+    default: "main"
+  openapi:
+    description: "Explicit path to OpenAPI spec (auto-detected when empty)"
+    required: false
+    default: ""
+  setup-cmd:
+    description: "Command run before starting the API server (e.g. migrations or DB seeding)"
+    required: false
+    default: ""
+  app-cmd:
+    description: "Command that starts the API server for contract fuzzing"
+    required: false
+    default: ""
+  base-url:
+    description: "Base URL of the running API server for Schemathesis"
+    required: false
+    default: ""
+  health-path:
+    description: "HTTP path polled after TCP port opens (e.g. /health)"
+    required: false
+    default: ""
+  fuzz-header:
+    description: "Extra HTTP header(s) for Schemathesis ('Name: Value', newline-separated)"
+    required: false
+    default: ""
+  fuzz-checks:
+    description: "Schemathesis --checks value (e.g. all or not_a_server_error)"
+    required: false
+    default: "all"
+  fuzz-max-examples:
+    description: "Maximum Hypothesis examples per endpoint"
+    required: false
+    default: "50"
+  cov:
+    description: "Package/directory passed to pytest --cov"
+    required: false
+    default: ""
+  tests-dir:
+    description: "Directory where generated pytest files are written"
+    required: false
+    default: "tests"
+  provider:
+    description: "LLM provider: auto | anthropic | openai"
+    required: false
+    default: "auto"
+  model:
+    description: "LLM model override"
+    required: false
+    default: ""
+  effort:
+    description: "Reasoning effort: low | medium | high | xhigh | max"
+    required: false
+    default: "high"
+  max-iterations:
+    description: "Circuit breaker max self-correction iterations"
+    required: false
+    default: "10"
+  dry-run:
+    description: "Analyze and generate without committing ('true' or 'false')"
+    required: false
+    default: "false"
+  no-worktree:
+    description: "Run directly in checkout instead of a git worktree ('true' or 'false')"
+    required: false
+    default: "true"
+  no-push:
+    description: "Commit locally without pushing ('true' or 'false')"
+    required: false
+    default: "false"
+  no-pr:
+    description: "Skip creating or commenting on a GitHub PR ('true' or 'false')"
+    required: false
+    default: "false"
+  extra-args:
+    description: "Additional whitespace-separated CLI flags passed to diff-api-agent run"
+    required: false
+    default: ""
+  upload-report:
+    description: "Upload .agent_work/*.md artifacts after run ('true' or 'false')"
+    required: false
+    default: "true"
+
+outputs:
+  report-path:
+    description: "Path to the generated agent report"
+    value: ".agent_work/agent_report.md"
+  fix-plan-path:
+    description: "Path to fix_plan.md (created when gates fail or a bug is detected)"
+    value: ".agent_work/fix_plan.md"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install diff-api-agent
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python -m pip install --quiet "${ACTION_PATH}"
+
+    - name: Run diff-api-agent
+      shell: bash
+      env:
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_BASE_BRANCH: ${{ inputs.base-branch }}
+        INPUT_OPENAPI: ${{ inputs.openapi }}
+        INPUT_SETUP_CMD: ${{ inputs.setup-cmd }}
+        INPUT_APP_CMD: ${{ inputs.app-cmd }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
+        INPUT_HEALTH_PATH: ${{ inputs.health-path }}
+        INPUT_FUZZ_HEADER: ${{ inputs.fuzz-header }}
+        INPUT_FUZZ_CHECKS: ${{ inputs.fuzz-checks }}
+        INPUT_FUZZ_MAX_EXAMPLES: ${{ inputs.fuzz-max-examples }}
+        INPUT_COV: ${{ inputs.cov }}
+        INPUT_TESTS_DIR: ${{ inputs.tests-dir }}
+        INPUT_PROVIDER: ${{ inputs.provider }}
+        INPUT_MODEL: ${{ inputs.model }}
+        INPUT_EFFORT: ${{ inputs.effort }}
+        INPUT_MAX_ITERATIONS: ${{ inputs.max-iterations }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        INPUT_NO_WORKTREE: ${{ inputs.no-worktree }}
+        INPUT_NO_PUSH: ${{ inputs.no-push }}
+        INPUT_NO_PR: ${{ inputs.no-pr }}
+        INPUT_EXTRA_ARGS: ${{ inputs.extra-args }}
+      run: |
+        set -euo pipefail
+
+        if [ -n "${INPUT_BASE_BRANCH}" ] && ! git -C "${INPUT_REPO}" rev-parse --verify -q "${INPUT_BASE_BRANCH}" >/dev/null 2>&1; then
+          if ! git -C "${INPUT_REPO}" rev-parse --verify -q "origin/${INPUT_BASE_BRANCH}" >/dev/null 2>&1; then
+            git -C "${INPUT_REPO}" fetch origin "+refs/heads/${INPUT_BASE_BRANCH}:refs/remotes/origin/${INPUT_BASE_BRANCH}" || true
+          fi
+        fi
+
+        args=(
+          run
+          --repo "${INPUT_REPO}"
+          --base "${INPUT_BASE_BRANCH}"
+          --tests-dir "${INPUT_TESTS_DIR}"
+          --provider "${INPUT_PROVIDER}"
+          --effort "${INPUT_EFFORT}"
+          --max-iterations "${INPUT_MAX_ITERATIONS}"
+          --fuzz-checks "${INPUT_FUZZ_CHECKS}"
+          --fuzz-examples "${INPUT_FUZZ_MAX_EXAMPLES}"
+        )
+
+        [ -n "${INPUT_OPENAPI}" ] && args+=(--openapi "${INPUT_OPENAPI}")
+        [ -n "${INPUT_SETUP_CMD}" ] && args+=(--setup-cmd "${INPUT_SETUP_CMD}")
+        [ -n "${INPUT_APP_CMD}" ] && args+=(--app-cmd "${INPUT_APP_CMD}")
+        [ -n "${INPUT_BASE_URL}" ] && args+=(--base-url "${INPUT_BASE_URL}")
+        [ -n "${INPUT_HEALTH_PATH}" ] && args+=(--health-path "${INPUT_HEALTH_PATH}")
+        [ -n "${INPUT_COV}" ] && args+=(--cov "${INPUT_COV}")
+        [ -n "${INPUT_MODEL}" ] && args+=(--model "${INPUT_MODEL}")
+
+        if [ -n "${INPUT_FUZZ_HEADER}" ]; then
+          while IFS= read -r hdr; do
+            [ -n "${hdr}" ] && args+=(--fuzz-header "${hdr}")
+          done <<< "${INPUT_FUZZ_HEADER}"
+        fi
+
+        [ "${INPUT_DRY_RUN}" = "true" ] && args+=(--dry-run)
+        [ "${INPUT_NO_WORKTREE}" = "true" ] && args+=(--no-worktree)
+        [ "${INPUT_NO_PUSH}" = "true" ] && args+=(--no-push)
+        [ "${INPUT_NO_PR}" = "true" ] && args+=(--no-pr)
+
+        if [ -n "${INPUT_EXTRA_ARGS}" ]; then
+          read -r -a extra <<< "${INPUT_EXTRA_ARGS}"
+          args+=("${extra[@]}")
+        fi
+
+        diff-api-agent "${args[@]}"
+
+    - name: Upload agent report
+      if: always() && inputs.upload-report == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: diff-api-agent-report
+        path: .agent_work/*.md
+        if-no-files-found: ignore

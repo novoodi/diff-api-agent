@@ -37,7 +37,7 @@ class GitBot:
     def __init__(self, settings: Settings, repo_root: Path, branch: Optional[str] = None):
         """`repo_root` may be a detached worktree; `branch` is the PR branch to update."""
         self.settings = settings
-        self.repo_root = Path(repo_root)
+        self.repo_root = Path(repo_root).resolve()
         self._branch = branch
 
     def _git(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -54,7 +54,7 @@ class GitBot:
         rels = []
         for p in candidates:
             p = Path(p)
-            rel = p.relative_to(self.repo_root).as_posix() if p.is_absolute() else p.as_posix()
+            rel = p.resolve().relative_to(self.repo_root).as_posix() if p.is_absolute() else p.as_posix()
             status = self._git("status", "--porcelain", "--", rel, check=False).stdout.strip()
             if status:
                 rels.append(rel)

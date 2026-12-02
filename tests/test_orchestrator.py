@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from agent.config import Settings
-from agent.contract_fuzzer import ContractFuzzer, FuzzResult
-from agent.llm import Usage
-from agent.orchestrator import Gate, Orchestrator, PipelineResult
-from agent.sandbox import CmdResult
-from agent.spec_sync import PatchOp, SpecPatchResponse, SpecSyncEngine, SpecSyncResult
-from agent.test_generator import CoverageGap, TestGenResult, TestGenerator
+from diff_api_agent.config import Settings
+from diff_api_agent.contract_fuzzer import ContractFuzzer, FuzzResult
+from diff_api_agent.llm import Usage
+from diff_api_agent.orchestrator import Gate, Orchestrator, PipelineResult
+from diff_api_agent.sandbox import CmdResult
+from diff_api_agent.spec_sync import PatchOp, SpecPatchResponse, SpecSyncEngine, SpecSyncResult
+from diff_api_agent.test_generator import CoverageGap, TestGenResult, TestGenerator
 
 
 def _git(cwd: Path, *args: str) -> str:

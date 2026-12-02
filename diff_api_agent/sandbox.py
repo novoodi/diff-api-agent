@@ -45,7 +45,7 @@ class CmdResult:
 
 class CommandRunner:
     def __init__(self, cwd: Path, docker_image: Optional[str] = None, env: Optional[dict] = None):
-        self.cwd = Path(cwd)
+        self.cwd = Path(cwd).resolve()
         self.docker_image = docker_image
         base_env = {
             k: v for k, v in os.environ.items()
@@ -179,7 +179,7 @@ class GitWorktree:
     """
 
     def __init__(self, repo_root: Path, enabled: bool = True):
-        self.repo_root = Path(repo_root)
+        self.repo_root = Path(repo_root).resolve()
         self.enabled = enabled
         self.path: Path = self.repo_root
         self._tmp: Optional[Path] = None
@@ -187,10 +187,11 @@ class GitWorktree:
     def __enter__(self) -> "GitWorktree":
         if not self.enabled:
             return self
-        self._tmp = Path(tempfile.mkdtemp(prefix="agent-wt-"))
-        self.path = self._tmp / "repo"
+        self._tmp = Path(tempfile.mkdtemp(prefix="agent-wt-")).resolve()
+        self.path = (self._tmp / "repo").resolve()
         subprocess.run(["git", "worktree", "add", "--detach", str(self.path), "HEAD"],
                        cwd=self.repo_root, check=True, capture_output=True)
+        self.path = self.path.resolve()
         return self
 
     def __exit__(self, *exc) -> None:

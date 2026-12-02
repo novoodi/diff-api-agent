@@ -1,10 +1,10 @@
 import os
 from pathlib import Path
 
-import agent.orchestrator as orch_mod
-from agent.cli import _load_dotenv, build_parser, main, settings_from
-from agent.git_bot import GitResult
-from agent.orchestrator import Gate, PipelineResult
+import diff_api_agent.orchestrator as orch_mod
+from diff_api_agent.cli import _load_dotenv, build_parser, main, settings_from
+from diff_api_agent.git_bot import GitResult
+from diff_api_agent.orchestrator import Gate, PipelineResult
 from tests.conftest import git_run
 
 

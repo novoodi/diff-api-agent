@@ -6,8 +6,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from agent.config import Settings
-from agent.git_bot import GitBot, _http_json
+from diff_api_agent.config import Settings
+from diff_api_agent.git_bot import GitBot, _http_json
 from tests.conftest import git_run
 
 

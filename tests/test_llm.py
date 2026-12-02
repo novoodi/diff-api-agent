@@ -7,8 +7,8 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from agent.config import Settings
-from agent.llm import FALLBACK_BETA, LLMClient, LLMError, LLMRefusal, Usage, _strict_schema
+from diff_api_agent.config import Settings
+from diff_api_agent.llm import FALLBACK_BETA, LLMClient, LLMError, LLMRefusal, Usage, _strict_schema
 
 
 class _SampleModel(BaseModel):

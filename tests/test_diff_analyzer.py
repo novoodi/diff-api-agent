@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from agent.diff_analyzer import DiffAnalyzer, FileChange, pinpoints_for
+from diff_api_agent.diff_analyzer import DiffAnalyzer, FileChange, pinpoints_for
 
 
 def _git(cwd: Path, *args: str) -> str:

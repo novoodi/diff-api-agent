@@ -1,10 +1,10 @@
 # Contributing to diff-api-agent
 
-`diff-api-agent`에 관심을 가져주셔서 감사합니다. 버그 제보, 문서 개선, 새 프로바이더/프레임워크 지원, 테스트 보강 등 모든 기여를 환영합니다.
+Thank you for your interest in `diff-api-agent`! Bug reports, documentation improvements, new provider/framework support, and additional tests are all welcome.
 
-## 개발 환경 설정
+## Development Setup
 
-Python 3.10 이상이 필요합니다.
+Python 3.10 or later is required.
 
 ```bash
 python -m venv .venv
@@ -14,44 +14,44 @@ python -m venv .venv
 # source .venv/bin/activate && pip install -e ".[dev]"
 ```
 
-`[dev]` extra에는 E2E 테스트 및 예제 백엔드 실행에 필요한 `fastapi`, `uvicorn`, `flask`가 포함됩니다.
+The `[dev]` extra installs `fastapi`, `uvicorn`, and `flask` for running the example backends and E2E tests.
 
-## 테스트 실행
+## Running Tests
 
 ```bash
-# 빠른 단위/통합 테스트 (외부 네트워크·로컬 서버 없음)
+# Fast unit/integration suite (no external network or local server)
 pytest tests -m "not e2e" -q
 
-# 전체 테스트 (실제 openapi-spec-validator, uvicorn, schemathesis, pytest-cov E2E 포함)
-pytest tests -v --cov=agent --cov-report=term-missing
+# Full suite (includes real openapi-spec-validator, uvicorn, schemathesis, pytest-cov E2E)
+pytest tests -v --cov=diff_api_agent --cov-report=term-missing
 ```
 
-예제 OpenAPI 명세 및 예제 테스트 검증:
+Validate example OpenAPI specs, action/workflow manifests, and example test suites:
 
 ```bash
-python -c "import yaml; from openapi_spec_validator import validate; [validate(yaml.safe_load(open(p, encoding='utf-8'))) for p in ['examples/sample_api/openapi.yaml', 'examples/flask_orders_api/openapi.yaml']]"
+python -c "import pathlib; from ruamel.yaml import YAML; from openapi_spec_validator import validate; y=YAML(typ='safe'); [validate(y.load(pathlib.Path(p).read_text(encoding='utf-8'))) for p in ['examples/sample_api/openapi.yaml', 'examples/flask_orders_api/openapi.yaml']]"
 (cd examples/sample_api && python -m pytest tests -q)
 (cd examples/flask_orders_api && python -m pytest tests -q)
 ```
 
-## 핵심 설계 원칙 (불변식)
+## Core Design Invariants
 
-PR을 작성할 때 아래 안전 장치가 깨지지 않도록 유지해 주세요.
+Please make sure every PR preserves these safety guarantees:
 
-1. **대상 저장소의 프로덕션 코드 및 기존 테스트 무수정**: `TestGenerator`는 `tests/` 아래 새 `test_*.py`만 생성할 수 있어야 하며, 기존 테스트나 애플리케이션 소스를 덮어써서는 안 됩니다.
-2. **결정론적 게이트 우선**: OpenAPI 검증, Schemathesis 계약 퍼징, 전체 pytest 회귀 및 diff 커버리지 검증이 모두 `exit 0`일 때만 커밋이 승인됩니다.
-3. **시크릿 비노출**: API 키와 `--fuzz-header` 민감 값은 코드, 로그, `agent_report.md`, `fix_plan.md`에 절대 평문으로 남아서는 안 됩니다.
-4. **테스트의 결정론성**: `tests/` 아래 테스트는 실제 LLM API를 호출하지 않습니다. 새 LLM 기능 테스트는 mock/stub 또는 로컬 fake transport로 작성해 주세요.
-5. **크로스 플랫폼 호환**: Linux CI와 Windows 로컬 환경 모두에서 동작하도록 경로(`pathlib.Path`), 인코딩(`utf-8`), 서브프로세스 종료 처리를 유지해 주세요.
+1. **Production code & existing tests stay untouched**: `TestGenerator` may only create new `test_*.py` files under `tests/` and must never overwrite existing tests or application source files.
+2. **Deterministic gates first**: A commit is approved only when OpenAPI validation, Schemathesis contract fuzzing, full `pytest` regression checks, and diff coverage verification all exit `0`.
+3. **No secret leakage**: API keys and sensitive `--fuzz-header` values must never appear in plaintext in code, logs, `agent_report.md`, or `fix_plan.md`.
+4. **Deterministic tests**: Tests under `tests/` must never call real external LLM APIs. Write LLM tests using mocks/stubs or local fake transports.
+5. **Cross-platform compatibility**: Keep paths (`pathlib.Path` + `.resolve()`), UTF-8 encoding, and subprocess tree termination working across both Linux CI and Windows environments.
 
-## Pull Request 절차
+## Pull Request Process
 
-1. `main` 브랜치에서 작업 브랜치를 생성합니다.
-2. 변경 범위를 하나의 주제에 집중시키고, 관련 단위 테스트와 필요한 경우 E2E 테스트를 함께 추가합니다.
-3. `pytest tests -v --cov=agent`가 모두 통과하는지 확인합니다.
-4. PR 본문에 변경 배경, 핵심 동작, 검증 방법을 간단히 적어 주세요.
+1. Branch off `main`.
+2. Keep changes focused on a single topic, with unit tests and E2E tests where applicable.
+3. Verify `pytest tests -v --cov=diff_api_agent` passes cleanly.
+4. Summarize the motivation, key changes, and verification steps in the PR description.
 
-## 버그 제보 및 보안 취약점
+## Bug Reports & Security Vulnerabilities
 
-- 일반 버그·기능 제안은 GitHub Issue로 등록해 주세요. 가능하면 재현 가능한 최소 diff 또는 실행 명령을 함께 적어 주시면 빠르게 확인할 수 있습니다.
-- 시크릿 유출, 임의 파일 쓰기 등 보안 관련 문제는 공개 이슈 대신 GitHub Security Advisory(또는 저장소 메인테이너 비공개 채널)로 먼저 제보해 주세요.
+- Open a GitHub Issue for general bugs or feature requests. Include a minimal repro diff or CLI command if possible.
+- For security issues such as secret leakage or arbitrary file writes, please report privately via GitHub Security Advisories instead of opening a public issue.

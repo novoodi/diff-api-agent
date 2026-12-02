@@ -48,11 +48,11 @@ jobs:
       - name: CLI smoke check
         run: |
           diff-api-agent --help
-          python -m agent --help
+          python -m diff_api_agent --help
 
-      - name: Validate example OpenAPI specs
+      - name: Validate example OpenAPI specs and action manifests
         run: |
-          python -c "import pathlib, yaml; from openapi_spec_validator import validate; [validate(yaml.safe_load(pathlib.Path(p).read_text(encoding='utf-8'))) for p in ['examples/sample_api/openapi.yaml', 'examples/flask_orders_api/openapi.yaml']]"
+          python -c "import pathlib; from ruamel.yaml import YAML; from openapi_spec_validator import validate; y=YAML(typ='safe'); [validate(y.load(pathlib.Path(p).read_text(encoding='utf-8'))) for p in ['examples/sample_api/openapi.yaml', 'examples/flask_orders_api/openapi.yaml']]; [y.load(pathlib.Path(p).read_text(encoding='utf-8')) for p in ['action.yml', 'examples/workflows/api-agent.yml', 'examples/workflows/api-agent-with-services.yml']]"
 
       - name: Run sample_api example tests
         working-directory: examples/sample_api
@@ -63,4 +63,4 @@ jobs:
         run: python -m pytest tests -q
 
       - name: Run test suite with coverage
-        run: python -m pytest tests -v --cov=agent --cov-report=term-missing
+        run: python -m pytest tests -v --cov=diff_api_agent --cov-report=term-missing

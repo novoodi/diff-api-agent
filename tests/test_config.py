@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from agent.config import DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL, Settings, _env
+from diff_api_agent.config import DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL, Settings, _env
 
 
 def test_env_handles_unset_empty_and_set(monkeypatch):

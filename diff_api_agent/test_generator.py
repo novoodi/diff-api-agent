@@ -87,7 +87,7 @@ class TestGenerator:
         self.settings = settings
         self.llm = llm
         self.runner = runner
-        self.repo_root = Path(repo_root)
+        self.repo_root = Path(repo_root).resolve()
         self._last_coverage_run: Optional[CmdResult] = None
 
     # ---------------------------------------------------------------- pytest
@@ -171,7 +171,7 @@ class TestGenerator:
                 written.add(target)
             result.files = sorted(written)
 
-            paths = sorted(str(p.relative_to(self.repo_root)) for p in written)
+            paths = sorted(str(p.resolve().relative_to(self.repo_root)) for p in written)
             run = self._pytest([*paths, "-q", "-x", "--tb=short", "-p", "no:cacheprovider"],
                                timeout=s.iteration_timeout_sec)
             result.last_output = run.tail(8000)
@@ -257,7 +257,7 @@ class TestGenerator:
             return f"(no `{self.settings.tests_dir}/` directory yet - create it)"
         files = sorted(tests_root.rglob("test_*.py"))[:limit]
         parts = [f"Existing test files under {self.settings.tests_dir}/: " + ", ".join(
-            str(p.relative_to(self.repo_root)) for p in files) or "(none)"]
+            str(p.resolve().relative_to(self.repo_root)) for p in files) or "(none)"]
         conftest = tests_root / "conftest.py"
         if conftest.exists():
             parts.append("### conftest.py\n```python\n" + conftest.read_text(encoding="utf-8", errors="replace")[:4000] + "\n```")

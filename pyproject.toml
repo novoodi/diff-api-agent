@@ -26,7 +26,7 @@ dependencies = [
   "anthropic>=1.0",
   "httpx",
   "pydantic>=2",
-  "pyyaml",
+  "ruamel.yaml>=0.18",
   "jsonpatch",
   "openapi-spec-validator",
   "schemathesis",
@@ -42,7 +42,7 @@ dev = [
 ]
 
 [project.scripts]
-diff-api-agent = "agent.cli:main"
+diff-api-agent = "diff_api_agent.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/novoodi/diff-api-agent"
@@ -50,7 +50,7 @@ Repository = "https://github.com/novoodi/diff-api-agent"
 Issues = "https://github.com/novoodi/diff-api-agent/issues"
 
 [tool.setuptools.packages.find]
-include = ["agent*"]
+include = ["diff_api_agent*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -18,7 +18,7 @@ git checkout -b feature/cancel-order
 
 # 4) DB 시딩 + 인증 헤더 + 헬스체크와 함께 에이전트 실행
 export API_TOKEN=dev-secret-token
-python -m agent run --repo . --base main \
+python -m diff_api_agent run --repo . --base main \
     --setup-cmd "python seed.py" \
     --base-url http://127.0.0.1:8765 \
     --app-cmd "python -m flask --app app run --port 8765" \

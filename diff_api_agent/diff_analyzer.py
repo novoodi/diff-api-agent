@@ -107,7 +107,7 @@ class DiffContext:
 
 class DiffAnalyzer:
     def __init__(self, repo_root: Path, base_branch: str, max_context_tokens: int = 100_000):
-        self.repo_root = Path(repo_root)
+        self.repo_root = Path(repo_root).resolve()
         self.base = base_branch
         self.max_tokens = max_context_tokens
 

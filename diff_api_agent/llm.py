@@ -275,4 +275,4 @@ def estimate_tokens(text: str) -> int:
 
 
 def dumps(obj: Any) -> str:
-    return json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True)
+    return json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True, default=str)

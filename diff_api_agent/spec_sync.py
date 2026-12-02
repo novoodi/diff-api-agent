@@ -9,6 +9,7 @@ bounded number of attempts.
 from __future__ import annotations
 
 import copy
+import io
 import json
 import logging
 from dataclasses import dataclass, field
@@ -17,8 +18,8 @@ from typing import List, Optional
 
 import jsonpatch
 import jsonpointer
-import yaml
 from pydantic import BaseModel, Field
+from ruamel.yaml import YAML
 
 from .config import Settings
 from .diff_analyzer import DiffContext
@@ -79,14 +80,21 @@ class SpecSyncResult:
         return self.status in ("updated", "unchanged")
 
 
+def _make_yaml() -> YAML:
+    yml = YAML(typ="rt")
+    yml.preserve_quotes = True
+    yml.width = 100
+    return yml
+
+
 def find_spec(repo_root: Path, explicit: Optional[Path]) -> Optional[Path]:
     if explicit:
         p = explicit if explicit.is_absolute() else repo_root / explicit
-        return p if p.exists() else None
+        return p.resolve() if p.exists() else None
     for rel in SPEC_CANDIDATES:
         p = repo_root / rel
         if p.exists():
-            return p
+            return p.resolve()
     return None
 
 
@@ -94,15 +102,17 @@ def load_spec(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     if path.suffix == ".json":
         return json.loads(text)
-    return yaml.safe_load(text)
+    loaded = _make_yaml().load(text)
+    return {} if loaded is None else loaded
 
 
 def dump_spec(path: Path, doc: dict) -> None:
     if path.suffix == ".json":
         path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     else:
-        path.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=100),
-                        encoding="utf-8")
+        buf = io.StringIO()
+        _make_yaml().dump(doc, buf)
+        path.write_text(buf.getvalue(), encoding="utf-8")
 
 
 def to_jsonpatch(ops: List[PatchOp]) -> List[dict]:
@@ -124,7 +134,7 @@ class SpecSyncEngine:
         self.settings = settings
         self.llm = llm
         self.runner = runner
-        self.repo_root = Path(repo_root)
+        self.repo_root = Path(repo_root).resolve()
 
     def validate(self, spec_path: Path):
         return self.runner.run([str(_venv_bin("openapi-spec-validator")), str(spec_path)], timeout=120)
@@ -139,8 +149,8 @@ class SpecSyncEngine:
             summary = "No route/schema files changed" if res.ok else "Existing OpenAPI document is invalid"
             return SpecSyncResult(status, spec_path, summary=summary, validator_output=res.tail(2000))
 
+        original_text = spec_path.read_text(encoding="utf-8")
         original = load_spec(spec_path)
-        doc = copy.deepcopy(original)
         user = (
             "## Current OpenAPI document\n```json\n" + dumps(original) + "\n```\n\n"
             + ctx.to_prompt()
@@ -156,7 +166,7 @@ class SpecSyncEngine:
                 return SpecSyncResult(status, spec_path, resp.summary, resp.changes,
                                       res.tail(2000), attempt)
             try:
-                patched = jsonpatch.apply_patch(copy.deepcopy(original), to_jsonpatch(resp.patch))
+                patched = jsonpatch.apply_patch(copy.deepcopy(original), to_jsonpatch(resp.patch), in_place=True)
             except (jsonpatch.JsonPatchException, jsonpointer.JsonPointerException, ValueError, json.JSONDecodeError) as exc:
                 feedback = f"\n\n## Previous attempt failed to apply\n{exc}\nFix the patch pointers/values."
                 log.warning("patch apply failed (attempt %d): %s", attempt, exc)
@@ -171,7 +181,7 @@ class SpecSyncEngine:
             log.warning("openapi-spec-validator failed (attempt %d)", attempt)
             feedback = ("\n\n## Previous patch produced an INVALID document. Validator output:\n```\n"
                         + res.tail(3000) + "\n```\nReturn a corrected full patch against the ORIGINAL document.")
-            dump_spec(spec_path, original)  # restore before retry
+            spec_path.write_text(original_text, encoding="utf-8")  # restore byte-for-byte before retry
         return result
 
 

@@ -5,11 +5,11 @@ import jsonpatch
 import pytest
 from pydantic import BaseModel
 
-from agent.config import Settings
-from agent.diff_analyzer import DiffContext, FileChange
-from agent.llm import _strict_schema
-from agent.sandbox import CmdResult
-from agent.spec_sync import (
+from diff_api_agent.config import Settings
+from diff_api_agent.diff_analyzer import DiffContext, FileChange
+from diff_api_agent.llm import _strict_schema
+from diff_api_agent.sandbox import CmdResult
+from diff_api_agent.spec_sync import (
     PatchOp,
     SpecPatchResponse,
     SpecSyncEngine,
@@ -202,3 +202,66 @@ def test_spec_sync_retries_patch_error_and_invalid_spec_restores_original(tmp_pa
     assert res_fail.status == "failed"
     assert res_fail.attempts == 2
     assert load_spec(spec) == original_doc
+
+
+def test_spec_sync_preserves_yaml_comments_quotes_and_restores_byte_exact(tmp_path: Path, monkeypatch):
+    spec = tmp_path / "openapi.yaml"
+    original_text = (
+        "# Public API specification\n"
+        "openapi: '3.1.0'\n"
+        "info:\n"
+        "  title: \"Orders API\"  # human title\n"
+        "  version: '1.0.0'\n"
+        "paths:\n"
+        "  /orders:\n"
+        "    get:\n"
+        "      summary: List orders\n"
+        "      responses:\n"
+        "        '200':\n"
+        "          description: OK\n"
+    )
+    spec.write_text(original_text, encoding="utf-8")
+
+    s = Settings(repo_root=tmp_path, work_dir=tmp_path / ".w", spec_fix_attempts=2).resolve()
+    llm_ok = _FakeSpecLLM([
+        SpecPatchResponse(
+            needs_update=True,
+            summary="Add /health",
+            changes=["Added GET /health"],
+            patch=[
+                PatchOp(
+                    op="add",
+                    path="/paths/~1health",
+                    value_json=json.dumps({
+                        "get": {"summary": "Health check", "responses": {"200": {"description": "OK"}}}
+                    }),
+                )
+            ],
+        )
+    ])
+    eng = SpecSyncEngine(s, llm=llm_ok, runner=None, repo_root=tmp_path)  # type: ignore[arg-type]
+    monkeypatch.setattr(eng, "validate", lambda p: CmdResult("val", 0, "OK", "", 0.01))
+
+    res = eng.sync(_api_ctx(True))
+    assert res.status == "updated"
+    updated_text = spec.read_text(encoding="utf-8")
+    assert "# Public API specification" in updated_text
+    assert "# human title" in updated_text
+    assert "openapi: '3.1.0'" in updated_text
+    assert "/health" in load_spec(spec)["paths"]
+
+    # Validation failure restores exact original text byte-for-byte
+    spec.write_text(original_text, encoding="utf-8")
+    llm_bad = _FakeSpecLLM([
+        SpecPatchResponse(
+            needs_update=True,
+            summary="Bad change",
+            changes=["bump"],
+            patch=[PatchOp(op="replace", path="/info/version", value_json='"2.0.0"')],
+        )
+    ])
+    eng_bad = SpecSyncEngine(s, llm=llm_bad, runner=None, repo_root=tmp_path)  # type: ignore[arg-type]
+    monkeypatch.setattr(eng_bad, "validate", lambda p: CmdResult("val", 1, "", "bad", 0.01))
+    res_bad = eng_bad.sync(_api_ctx(True))
+    assert res_bad.status == "failed"
+    assert spec.read_text(encoding="utf-8") == original_text

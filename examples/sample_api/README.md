@@ -13,7 +13,7 @@ git checkout -b feature/stock
 #   ... app/main.py 수정 후 커밋 ...
 
 # 3) 에이전트 실행 (저장소 루트의 .venv 사용)
-../../.venv/Scripts/python -m agent run --repo . --base main \
+../../.venv/Scripts/python -m diff_api_agent run --repo . --base main \
     --base-url http://127.0.0.1:8765 \
     --app-cmd "python -m uvicorn app.main:app --port 8765" \
     --cov app --dry-run

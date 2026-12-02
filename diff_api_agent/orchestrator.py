@@ -160,9 +160,10 @@ class Orchestrator:
 
     def _copy_back(self, src_root: Path, files: List[Path]) -> List[str]:
         import shutil
+        src_root = Path(src_root).resolve()
         rels: List[str] = []
         for f in files:
-            f = Path(f)
+            f = Path(f).resolve()
             try:
                 rel = f.relative_to(src_root)
             except ValueError:

@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from agent.config import Settings
-from agent.contract_fuzzer import (
+from diff_api_agent.config import Settings
+from diff_api_agent.contract_fuzzer import (
     _CURL_RE,
     _FAIL_RE,
     _FAIL_V3_RE,
@@ -16,7 +16,7 @@ from agent.contract_fuzzer import (
     _wait_for_http_ready,
     _wait_for_port,
 )
-from agent.sandbox import CmdResult
+from diff_api_agent.sandbox import CmdResult
 
 V4_OUTPUT = """
 1. Test Case ID: ZUqFsg
@@ -64,7 +64,7 @@ def test_v3_failure_regex_matches_legacy_lines():
 
 
 def test_wait_for_port_open_closed_and_dead_process(monkeypatch):
-    monkeypatch.setattr("agent.contract_fuzzer.time.sleep", lambda _: None)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.time.sleep", lambda _: None)
 
     calls = []
 
@@ -72,7 +72,7 @@ def test_wait_for_port_open_closed_and_dead_process(monkeypatch):
         calls.append(args)
         raise AssertionError("should not connect when dead")
 
-    monkeypatch.setattr("agent.contract_fuzzer.socket.create_connection", fail_if_called)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.socket.create_connection", fail_if_called)
     assert _wait_for_port("http://127.0.0.1:8765", timeout=2, still_alive=lambda: False) is False
     assert calls == []
 
@@ -93,15 +93,15 @@ def test_wait_for_port_open_closed_and_dead_process(monkeypatch):
             raise OSError("refused")
         return _Conn()
 
-    monkeypatch.setattr("agent.contract_fuzzer.socket.create_connection", retry_then_ok)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.socket.create_connection", retry_then_ok)
     assert _wait_for_port("http://127.0.0.1:8765", timeout=5, still_alive=lambda: True) is True
     assert attempts["n"] == 2
 
     # Persistent OSError until deadline expires
     ticks = iter([0.0, 0.1, 0.2, 2.0])
-    monkeypatch.setattr("agent.contract_fuzzer.time.monotonic", lambda: next(ticks))
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.time.monotonic", lambda: next(ticks))
     monkeypatch.setattr(
-        "agent.contract_fuzzer.socket.create_connection",
+        "diff_api_agent.contract_fuzzer.socket.create_connection",
         lambda *a, **kw: (_ for _ in ()).throw(OSError("refused")),
     )
     assert _wait_for_port("http://127.0.0.1:8765", timeout=1, still_alive=lambda: True) is False
@@ -166,7 +166,7 @@ def test_contract_fuzzer_skips_and_server_boot_failures(tmp_path: Path, monkeypa
 
     # Port never opens before timeout
     srv_hang = _FakeServer([True, True, True], log_text="still loading")
-    monkeypatch.setattr("agent.contract_fuzzer._wait_for_port", lambda *a, **kw: False)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer._wait_for_port", lambda *a, **kw: False)
     res_hang = ContractFuzzer(s_boot, _FakeRunner(server=srv_hang), tmp_path).run(spec)  # type: ignore[arg-type]
     assert res_hang.status == "error"
     assert srv_hang.stopped is True
@@ -183,7 +183,7 @@ def test_contract_fuzzer_pass_fail_timeout_and_exception_cleanup(tmp_path: Path,
         fuzz_checks="not_a_server_error",
         fuzz_max_examples=5,
     ).resolve()
-    monkeypatch.setattr("agent.contract_fuzzer._wait_for_port", lambda *a, **kw: True)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer._wait_for_port", lambda *a, **kw: True)
 
     # Pass
     srv1 = _FakeServer([True], log_text="uvicorn ready")
@@ -244,7 +244,7 @@ def test_resolve_headers_and_redact(monkeypatch):
 def test_wait_for_http_ready_retries_and_timeouts(monkeypatch):
     import httpx
 
-    monkeypatch.setattr("agent.contract_fuzzer.time.sleep", lambda _: None)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.time.sleep", lambda _: None)
     assert _wait_for_http_ready("http://127.0.0.1:8000", "/health", 2, lambda: False) is False
 
     statuses = iter([httpx.ConnectError("booting"), httpx.Response(503), httpx.Response(200)])
@@ -256,12 +256,12 @@ def test_wait_for_http_ready_retries_and_timeouts(monkeypatch):
             raise item
         return item
 
-    monkeypatch.setattr("agent.contract_fuzzer.httpx.get", fake_get)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.httpx.get", fake_get)
     assert _wait_for_http_ready("http://127.0.0.1:8000", "/health", 5, lambda: True) is True
 
     ticks = iter([0.0, 0.2, 2.0])
-    monkeypatch.setattr("agent.contract_fuzzer.time.monotonic", lambda: next(ticks))
-    monkeypatch.setattr("agent.contract_fuzzer.httpx.get", lambda *a, **kw: httpx.Response(503))
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.time.monotonic", lambda: next(ticks))
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer.httpx.get", lambda *a, **kw: httpx.Response(503))
     assert _wait_for_http_ready("http://127.0.0.1:8000", "/health", 1, lambda: True) is False
 
 
@@ -303,8 +303,8 @@ def test_contract_fuzzer_setup_health_auth_headers_and_redaction(tmp_path: Path,
     assert "top-secret-xyz" not in res_sf.raw_tail and "<REDACTED>" in res_sf.raw_tail
 
     # Full run with setup_cmd + health_path + fuzz_headers + fuzz_extra_args + redaction on failure
-    monkeypatch.setattr("agent.contract_fuzzer._wait_for_port", lambda *a, **kw: True)
-    monkeypatch.setattr("agent.contract_fuzzer._wait_for_http_ready", lambda *a, **kw: True)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer._wait_for_port", lambda *a, **kw: True)
+    monkeypatch.setattr("diff_api_agent.contract_fuzzer._wait_for_http_ready", lambda *a, **kw: True)
     srv = _FakeServer([True], log_text="auth header Bearer top-secret-xyz")
     fuzz_out = (
         "- ST103 Undocumented status code\n"

@@ -28,13 +28,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install project + agent
+      - name: Install target project dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-          python -m pip install "diff-api-agent @ git+https://github.com/novoodi/diff-api-agent.git"
 
-      - name: Run agent
+      # Recommended: use the Composite Action directly.
+      # (Alternatively, install via `pip install "diff-api-agent @ git+https://github.com/novoodi/diff-api-agent.git"` and invoke `diff-api-agent run ...`)
+      - uses: novoodi/diff-api-agent@main
         env:
           AGENT_PROVIDER: auto                                 # auto | anthropic | openai
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # Claude BYOK
@@ -44,21 +45,13 @@ jobs:
           API_TOKEN: ${{ secrets.CI_API_TOKEN }}                # optional auth header token
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git fetch origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
-          diff-api-agent run \
-            --base ${{ github.base_ref }} \
-            --base-url http://127.0.0.1:8000 \
-            --app-cmd "python -m uvicorn app.main:app --port 8000" \
-            --cov app --no-worktree --no-pr
-          # For authenticated Flask/DB backends, add e.g.:
-          #   --setup-cmd "python seed.py" \
-          #   --health-path /health \
-          #   --fuzz-header "Authorization: Bearer ${API_TOKEN}"
-
-      - name: Upload report
-        if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: agent-report
-          path: .agent_work/*.md
+          base-branch: ${{ github.base_ref }}
+          base-url: http://127.0.0.1:8000
+          app-cmd: "python -m uvicorn app.main:app --port 8000"
+          health-path: /health
+          cov: app
+          no-pr: "true"
+          # For authenticated DB-backed APIs, also add:
+          # setup-cmd: "python seed.py"
+          # fuzz-header: "Authorization: Bearer ${API_TOKEN}"

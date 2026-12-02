@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agent.sandbox import CmdResult, CommandRunner, GitWorktree
+from diff_api_agent.sandbox import CmdResult, CommandRunner, GitWorktree
 from tests.conftest import git_run
 
 
@@ -130,7 +130,7 @@ def test_git_worktree_isolation_and_cleanup(make_git_repo):
 
 def test_background_process_posix_stop_sigterm_sigkill_and_race(monkeypatch):
     import signal as sig_mod
-    import agent.sandbox as sb
+    import diff_api_agent.sandbox as sb
 
     monkeypatch.setattr(sb, "IS_WINDOWS", False)
     kill_calls = []
@@ -177,3 +177,30 @@ def test_background_process_posix_stop_sigterm_sigkill_and_race(monkeypatch):
         os, "killpg", lambda pgid, sig: (_ for _ in ()).throw(ProcessLookupError("gone")), raising=False
     )
     _make_bg(_FakeProc(303)).stop()
+
+
+def test_git_worktree_resolves_non_canonical_temp_and_repo_paths(tmp_path: Path, monkeypatch):
+    import tempfile
+    import diff_api_agent.sandbox as sb
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+    git_run(repo, "init", "-b", "main")
+    git_run(repo, "add", ".")
+    git_run(repo, "commit", "-m", "init")
+
+    raw_tmp = tmp_path / "sub" / ".." / "wt_base"
+    raw_tmp.parent.mkdir(parents=True, exist_ok=True)
+
+    def fake_mkdtemp(prefix="agent-wt-"):
+        raw_tmp.mkdir(parents=True, exist_ok=True)
+        return str(raw_tmp)
+
+    monkeypatch.setattr(tempfile, "mkdtemp", fake_mkdtemp)
+    non_canonical_repo = tmp_path / "sub" / ".." / "repo"
+    with sb.GitWorktree(non_canonical_repo, enabled=True) as wt:
+        assert wt.repo_root == repo.resolve()
+        assert wt.path == wt.path.resolve()
+        assert ".." not in str(wt.path)
+        assert (wt.path / "app.py").exists()

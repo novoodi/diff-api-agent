@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from agent.config import Settings
-from agent.diff_analyzer import DiffAnalyzer
-from agent.llm import Usage
-from agent.orchestrator import Orchestrator
-from agent.sandbox import CommandRunner
-from agent.spec_sync import PatchOp, SpecPatchResponse, SpecSyncEngine
-from agent.test_generator import TestFile, TestGenResponse, TestGenerator
+from diff_api_agent.config import Settings
+from diff_api_agent.diff_analyzer import DiffAnalyzer
+from diff_api_agent.llm import Usage
+from diff_api_agent.orchestrator import Orchestrator
+from diff_api_agent.sandbox import CommandRunner
+from diff_api_agent.spec_sync import PatchOp, SpecPatchResponse, SpecSyncEngine
+from diff_api_agent.test_generator import TestFile, TestGenResponse, TestGenerator
 from tests.conftest import git_run
 
 pytestmark = pytest.mark.e2e

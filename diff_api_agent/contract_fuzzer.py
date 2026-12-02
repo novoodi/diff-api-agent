@@ -59,7 +59,7 @@ class ContractFuzzer:
     def __init__(self, settings: Settings, runner: CommandRunner, repo_root: Path):
         self.settings = settings
         self.runner = runner
-        self.repo_root = Path(repo_root)
+        self.repo_root = Path(repo_root).resolve()
 
     def run(self, spec_path: Optional[Path]) -> FuzzResult:
         s = self.settings

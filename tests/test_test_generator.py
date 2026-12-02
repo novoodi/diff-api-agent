@@ -1,10 +1,10 @@
 from pathlib import Path
 from typing import List, Optional
 
-from agent.config import Settings
-from agent.diff_analyzer import DiffContext, FileChange
-from agent.sandbox import CmdResult
-from agent.test_generator import TestFile, TestGenResponse, TestGenerator, _compress, parse_cobertura
+from diff_api_agent.config import Settings
+from diff_api_agent.diff_analyzer import DiffContext, FileChange
+from diff_api_agent.sandbox import CmdResult
+from diff_api_agent.test_generator import TestFile, TestGenResponse, TestGenerator, _compress, parse_cobertura
 
 COBERTURA = """<?xml version="1.0" ?>
 <coverage version="7.0">
@@ -316,7 +316,7 @@ def test_generate_bug_found_total_timeout_and_empty_files(tmp_path: Path, monkey
     gen_to = TestGenerator(s_to, llm=llm_empty, runner=None, repo_root=tmp_path)  # type: ignore[arg-type]
     monkeypatch.setattr(gen_to, "_coverage_run", lambda extra=None: {"app/util.py": {2: 0, 3: 0}})
     ticks = iter([0.0, 20.0])
-    monkeypatch.setattr("agent.test_generator.time.monotonic", lambda: next(ticks))
+    monkeypatch.setattr("diff_api_agent.test_generator.time.monotonic", lambda: next(ticks))
     res_to = gen_to.generate(_make_ctx())
     assert res_to.status == "circuit_open"
     assert "total timeout" in res_to.last_output
@@ -382,3 +382,29 @@ def test_existing_tests_summary_and_parse_cobertura_edge_cases(tmp_path: Path):
     parsed = parse_cobertura(xml, tmp_path)
     assert parsed["app/x.py"] == {4: 2}
     assert parsed["app/y.py"] == {1: 0}
+
+
+def test_test_generator_resolves_non_canonical_repo_root(tmp_path: Path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / "app").mkdir(parents=True)
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_existing.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+
+    non_canonical_repo = tmp_path / "other" / ".." / "repo"
+    non_canonical_repo.parent.mkdir(parents=True, exist_ok=True)
+
+    s = Settings(repo_root=non_canonical_repo, work_dir=repo / ".w").resolve()
+    llm = _FakeLLM([
+        TestGenResponse(
+            files=[TestFile(path="tests/test_util_agent.py", content="def test_u(): assert True\n")],
+            rationale="cover util",
+        )
+    ])
+    gen = TestGenerator(s, llm=llm, runner=None, repo_root=non_canonical_repo)  # type: ignore[arg-type]
+    cov_seq = iter([{"app/util.py": {2: 0, 3: 0}}, {"app/util.py": {2: 1, 3: 1}}])
+    monkeypatch.setattr(gen, "_coverage_run", lambda extra=None: next(cov_seq))
+    monkeypatch.setattr(gen, "_pytest", lambda args, timeout: CmdResult("pytest", 0, "", "", 0.1))
+
+    res = gen.generate(_make_ctx())
+    assert res.status == "passed"
+    assert gen.repo_root == repo.resolve()
